@@ -1,11 +1,40 @@
 {
   "manifest_version": 3,
-  "name": "Hello Chrome Extension",
+  "name": "ToS Detector",
   "version": "1.0.0",
-  "description": "A simple Chrome extension that displays a hello message",
+  "description": "Chrome extension that identifies terms of service on signup pages",
+  "icons": {
+    "16": "theia-icon.png",
+    "32": "theia-icon.png",
+    "48": "theia-icon.png",
+    "128": "theia-icon.png"
+  },
   "action": {
     "default_popup": "index.html",
-    "default_title": "Hello Extension"
+    "default_title": "ToS Detector",
+    "default_icon": {
+      "16": "theia-icon.png",
+      "32": "theia-icon.png",
+      "48": "theia-icon.png",
+      "128": "theia-icon.png"
+    }
   },
-  "permissions": []
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_end",
+      "all_frames": false
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
 }
