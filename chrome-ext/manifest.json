@@ -10,7 +10,6 @@
     "128": "theia-icon.png"
   },
   "action": {
-    "default_popup": "index.html",
     "default_title": "ToS Detector",
     "default_icon": {
       "16": "theia-icon.png",
@@ -21,7 +20,8 @@
   },
   "permissions": [
     "activeTab",
-    "scripting"
+    "scripting",
+    "storage"
   ],
   "host_permissions": [
     "<all_urls>"

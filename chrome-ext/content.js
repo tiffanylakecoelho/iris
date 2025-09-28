@@ -1,6 +1,12 @@
 // Content script for ToS detection
 console.log('ToS Detector content script loaded on:', window.location.href);
 
+// Prevent duplicate initialization
+if (window.tosDetectorInitialized) {
+  console.log('ToS Detector already initialized, skipping...');
+} else {
+  window.tosDetectorInitialized = true;
+
 class ToSDetector {
   constructor() {
     this.tosElements = [];
@@ -260,98 +266,26 @@ function isToSRelevantPage() {
   return urlMatch || contentMatch || hasRelevantForm;
 }
 
-// Show confirmation popup
-function showToSConfirmation() {
-  const popup = document.createElement('div');
-  popup.id = 'tos-detector-popup';
-  popup.style.cssText = `
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    width: 300px;
-    background: white;
-    border: 2px solid #007bff;
-    border-radius: 8px;
-    padding: 20px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    z-index: 10000;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 14px;
-  `;
-  
-  popup.innerHTML = `
-    <div style="margin-bottom: 15px;">
-      <strong>🔍 ToS Detector</strong>
-    </div>
-    <div style="margin-bottom: 15px; color: #666;">
-      This page appears to be related to terms of service, privacy policy, or user agreements. 
-      Would you like me to search for and analyze the terms?
-    </div>
-    <div style="display: flex; gap: 10px;">
-      <button id="tos-yes" style="
-        flex: 1;
-        padding: 8px 16px;
-        background: #007bff;
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 14px;
-      ">Yes, Search</button>
-      <button id="tos-no" style="
-        flex: 1;
-        padding: 8px 16px;
-        background: #6c757d;
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 14px;
-      ">No, Thanks</button>
-    </div>
-  `;
-  
-  document.body.appendChild(popup);
-  
-  // Add event listeners
-  document.getElementById('tos-yes').addEventListener('click', () => {
-    document.body.removeChild(popup);
-    startToSAnalysis();
-  });
-  
-  document.getElementById('tos-no').addEventListener('click', () => {
-    document.body.removeChild(popup);
-  });
-  
-  // Auto-remove after 30 seconds
-  setTimeout(() => {
-    if (document.getElementById('tos-detector-popup')) {
-      document.body.removeChild(popup);
-    }
-  }, 30000);
-}
+// Popup management is now handled by the extension popup
+// Content script only provides data and analysis functionality
 
-// Start ToS analysis
-async function startToSAnalysis() {
-  try {
-    // First, detect ToS elements on current page
-    const results = tosDetector.detectToS();
-    
-    // Send message to background script to start full analysis
-    chrome.runtime.sendMessage({ 
-      action: 'startFullAnalysis', 
-      currentUrl: window.location.href,
-      detectedElements: tosDetector.getResults()
-    });
-    
-  } catch (error) {
-    console.error('Error starting ToS analysis:', error);
-  }
-}
+// Analysis is now initiated from the popup, not the content script
+// This function is kept for backward compatibility but not used in the new flow
 
-// Listen for messages from popup
+// Error handling is now managed by the popup
+// Content script only provides data and analysis functionality
+
+// Listen for messages from popup and background script
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log('Content script received message:', request);
+  console.log('Content script sender:', sender);
+  
+  // Check if extension context is still valid
+  if (!chrome.runtime || !chrome.runtime.sendMessage) {
+    console.error('Extension context invalidated, cannot process message');
+    sendResponse({ success: false, error: 'Extension context invalidated' });
+    return;
+  }
   
   try {
     if (request.action === 'detectToS') {
@@ -361,7 +295,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       tosDetector.removeHighlights();
       sendResponse({ success: true });
     } else if (request.action === 'checkPageRelevance') {
+      console.log('Checking page relevance...');
       const isRelevant = isToSRelevantPage();
+      console.log('Page relevance result:', isRelevant);
       sendResponse({ success: true, isRelevant });
     } else if (request.action === 'findToSLinks') {
       const links = findToSLinks();
@@ -369,6 +305,24 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     } else if (request.action === 'extractToSContent') {
       const content = extractToSContent();
       sendResponse({ success: true, content });
+    } else if (request.action === 'analysisComplete') {
+      // Analysis complete - results will be shown via showAnalysisResults
+      sendResponse({ success: true });
+    } else if (request.action === 'documentAnalysisComplete') {
+      // Document analysis complete - results will be shown via showAnalysisResults
+      sendResponse({ success: true });
+    } else if (request.action === 'showAnalysisPrompt') {
+      showAnalysisPrompt();
+      sendResponse({ success: true });
+    } else if (request.action === 'showNothingToShow') {
+      showNothingToShow();
+      sendResponse({ success: true });
+    } else if (request.action === 'updateDocumentCounter') {
+      updateDocumentCounter(request.analyzed, request.total);
+      sendResponse({ success: true });
+    } else if (request.action === 'showAnalysisResults') {
+      showAnalysisResults(request.results);
+      sendResponse({ success: true });
     } else {
       sendResponse({ success: false, error: 'Unknown action' });
     }
@@ -446,10 +400,424 @@ function extractToSContent() {
   return text;
 }
 
-// Auto-detect on page load for relevant pages
-if (isToSRelevantPage()) {
-  // Wait for page to fully load
-  setTimeout(() => {
-    showToSConfirmation();
-  }, 2000);
+// Show analysis prompt popup
+function showAnalysisPrompt() {
+  // Remove any existing popup first
+  const existingPopup = document.getElementById('tos-detector-popup');
+  if (existingPopup) {
+    existingPopup.remove();
+  }
+  
+  const popup = document.createElement('div');
+  popup.id = 'tos-detector-popup';
+  popup.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 300px;
+    background: white;
+    border: 2px solid #007bff;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 10000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+  `;
+  
+  popup.innerHTML = `
+    <div style="position: relative; margin-bottom: 15px;">
+      <strong style="color: #000000; font-weight: bold;">ToS Detector</strong>
+      <button id="close-popup" style="
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 24px;
+        height: 24px;
+        background: transparent;
+        color: #666;
+        border: none;
+        cursor: pointer;
+        font-size: 18px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      ">×</button>
+    </div>
+    <div style="margin-bottom: 15px; color: #000;">
+      This page appears to contain terms of service, privacy policy, or user agreement content.
+    </div>
+    <div style="margin-bottom: 15px; color: #000;">
+      Would you like me to analyze the terms and policies on this website?
+    </div>
+    <div style="display: flex; gap: 10px;">
+      <button id="tos-yes" style="
+        flex: 1;
+        padding: 8px 16px;
+        background: #007bff;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      ">Yes, Analyze</button>
+      <button id="tos-no" style="
+        flex: 1;
+        padding: 8px 16px;
+        background: #6c757d;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      ">No, Thanks</button>
+    </div>
+  `;
+  
+  document.body.appendChild(popup);
+  
+  // Add event listeners
+  document.getElementById('tos-yes').addEventListener('click', () => {
+    popup.remove();
+    startAnalysis();
+  });
+  
+  document.getElementById('tos-no').addEventListener('click', () => {
+    popup.remove();
+  });
+  
+  document.getElementById('close-popup').addEventListener('click', () => {
+    popup.remove();
+  });
 }
+
+// Show nothing to show popup
+function showNothingToShow() {
+  // Remove any existing popup first
+  const existingPopup = document.getElementById('tos-detector-popup');
+  if (existingPopup) {
+    existingPopup.remove();
+  }
+  
+  const popup = document.createElement('div');
+  popup.id = 'tos-detector-popup';
+  popup.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 300px;
+    background: white;
+    border: 2px solid #6c757d;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 10000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+  `;
+  
+  popup.innerHTML = `
+    <div style="position: relative; margin-bottom: 15px;">
+      <strong style="color: #000000; font-weight: bold;">ToS Detector</strong>
+      <button id="close-popup" style="
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 24px;
+        height: 24px;
+        background: transparent;
+        color: #666;
+        border: none;
+        cursor: pointer;
+        font-size: 18px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      ">×</button>
+    </div>
+    <div style="margin-bottom: 15px; color: #000;">
+      This page doesn't appear to contain terms of service, privacy policy, or user agreement content.
+    </div>
+    <div style="margin-bottom: 15px; color: #6c757d; font-size: 12px;">
+      ToS Detector will automatically prompt you when relevant content is found.
+    </div>
+  `;
+  
+  document.body.appendChild(popup);
+  
+  // Add event listener for close button
+  document.getElementById('close-popup').addEventListener('click', () => {
+    popup.remove();
+  });
+}
+
+// Start analysis
+function startAnalysis() {
+  // Show loading popup
+  const popup = document.createElement('div');
+  popup.id = 'tos-detector-popup';
+  popup.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 300px;
+    background: white;
+    border: 2px solid #007bff;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 10000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+  `;
+  
+  popup.innerHTML = `
+    <div style="position: relative; margin-bottom: 15px;">
+      <strong style="color: #000000; font-weight: bold;">ToS Detector</strong>
+      <button id="close-popup" style="
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 24px;
+        height: 24px;
+        background: transparent;
+        color: #666;
+        border: none;
+        cursor: pointer;
+        font-size: 18px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      ">×</button>
+    </div>
+    <div style="margin-bottom: 15px; color: #000; text-align: center;">
+      Analyzing terms of service...
+    </div>
+    <div style="display: flex; justify-content: center; align-items: center; padding: 20px;">
+      <div style="
+        border: 4px solid rgba(0, 123, 255, 0.1);
+        border-top: 4px solid #007bff;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+      "></div>
+    </div>
+    <div style="text-align: center; color: #000; font-size: 12px; margin-bottom: 10px;">
+      <span id="document-counter">0/0 documents analyzed</span>
+    </div>
+    <div style="text-align: center; color: #000; font-size: 12px;">
+      This popup will stay open to show analysis results
+    </div>
+    <style>
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+    </style>
+  `;
+  
+  document.body.appendChild(popup);
+  
+  // Add close button event listener
+  document.getElementById('close-popup').addEventListener('click', () => {
+    popup.remove();
+  });
+  
+  // Start the analysis
+  chrome.runtime.sendMessage({ 
+    action: 'startFullAnalysis',
+    currentUrl: window.location.href,
+    detectedElements: []
+  });
+}
+
+// Update document counter
+function updateDocumentCounter(analyzed, total) {
+  const counter = document.getElementById('document-counter');
+  if (counter) {
+    counter.textContent = `${analyzed}/${total} documents analyzed`;
+  }
+}
+
+// Show analysis results
+function showAnalysisResults(results) {
+  // Remove any existing popup first
+  const existingPopup = document.getElementById('tos-detector-popup');
+  if (existingPopup) {
+    existingPopup.remove();
+  }
+  
+  const popup = document.createElement('div');
+  popup.id = 'tos-detector-popup';
+  popup.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 300px;
+    background: white;
+    border: 2px solid #007bff;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 10000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+  `;
+  
+  // Normalize the results data
+  let analysisData = results;
+  if (typeof results === 'string') {
+    try {
+      analysisData = JSON.parse(results);
+    } catch (e) {
+      console.error('Failed to parse results:', e);
+      analysisData = {};
+    }
+  }
+  
+  // Handle array of results or single result
+  if (Array.isArray(analysisData)) {
+    analysisData = analysisData[0]; // Take the first result
+  }
+  
+  if (analysisData.data) {
+    analysisData = analysisData.data;
+  }
+  
+  const { site, document_type, bullet_points, highlights } = analysisData;
+  
+  popup.innerHTML = `
+    <div style="position: relative; margin-bottom: 15px;">
+      <strong style="color: #000000; font-weight: bold;">ToS Detector - Analysis Results</strong>
+      <button id="close-popup" style="
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 24px;
+        height: 24px;
+        background: transparent;
+        color: #666;
+        border: none;
+        cursor: pointer;
+        font-size: 18px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      ">×</button>
+    </div>
+    <div style="max-height: 400px; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none;">
+      <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+        <h4 style="margin: 0 0 8px 0; color: #000;">Key Takeaways</h4>
+        <ul style="margin: 0; padding-left: 20px; color: #000;">
+          ${bullet_points && bullet_points.length > 0 ? bullet_points.map(point => `<li>${point}</li>`).join('') : '<li>No key takeaways available</li>'}
+        </ul>
+      </div>
+      ${highlights ? `
+        ${highlights.top_takeaways && highlights.top_takeaways.length > 0 ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">Top Takeaways</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.top_takeaways.map(takeaway => `<li><strong>${takeaway.statement}</strong></li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+        ${highlights.data_practices ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">Data Practices</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.data_practices.data_collected && highlights.data_practices.data_collected.length > 0 ? `<li>Data Collected: ${highlights.data_practices.data_collected.join(', ')}</li>` : ''}
+              ${highlights.data_practices.data_shared_with && highlights.data_practices.data_shared_with.length > 0 ? `<li>Data Shared With: ${highlights.data_practices.data_shared_with.join(', ')}</li>` : ''}
+              ${highlights.data_practices.data_sold_or_shared_for_ads && highlights.data_practices.data_sold_or_shared_for_ads !== 'unclear' ? `<li>Data Sold for Ads: ${highlights.data_practices.data_sold_or_shared_for_ads}</li>` : ''}
+              ${highlights.data_practices.retention_policy && highlights.data_practices.retention_policy !== 'unclear' ? `<li>Retention Policy: ${highlights.data_practices.retention_policy}</li>` : ''}
+              ${highlights.data_practices.user_controls && highlights.data_practices.user_controls.length > 0 ? `<li>User Controls: ${highlights.data_practices.user_controls.join(', ')}</li>` : ''}
+            </ul>
+          </div>
+        ` : ''}
+        ${highlights.tracking ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">Tracking & Analytics</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.tracking.cookies && highlights.tracking.cookies !== 'unclear' ? `<li>Cookies: ${highlights.tracking.cookies}</li>` : ''}
+              ${highlights.tracking.device_ids && highlights.tracking.device_ids !== 'unclear' ? `<li>Device IDs: ${highlights.tracking.device_ids}</li>` : ''}
+              ${highlights.tracking.cross_site_tracking && highlights.tracking.cross_site_tracking !== 'unclear' ? `<li>Cross-Site Tracking: ${highlights.tracking.cross_site_tracking}</li>` : ''}
+            </ul>
+          </div>
+        ` : ''}
+        ${highlights.fees_and_auto_renewal ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">Fees & Auto-Renewal</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.fees_and_auto_renewal.fees_or_charges && highlights.fees_and_auto_renewal.fees_or_charges !== 'unclear' && highlights.fees_and_auto_renewal.fees_or_charges !== 'none' ? `<li>Fees/Charges: ${highlights.fees_and_auto_renewal.fees_or_charges}</li>` : ''}
+              ${highlights.fees_and_auto_renewal.auto_renewal && highlights.fees_and_auto_renewal.auto_renewal !== 'unclear' ? `<li>Auto-Renewal: ${highlights.fees_and_auto_renewal.auto_renewal}</li>` : ''}
+              ${highlights.fees_and_auto_renewal.cancellation_process && highlights.fees_and_auto_renewal.cancellation_process !== 'unclear' ? `<li>Cancellation Process: ${highlights.fees_and_auto_renewal.cancellation_process}</li>` : ''}
+              ${highlights.fees_and_auto_renewal.refund_policy && highlights.fees_and_auto_renewal.refund_policy !== 'unclear' && highlights.fees_and_auto_renewal.refund_policy !== 'none' ? `<li>Refund Policy: ${highlights.fees_and_auto_renewal.refund_policy}</li>` : ''}
+            </ul>
+          </div>
+        ` : ''}
+        ${highlights.user_rights ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">User Rights</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.user_rights.age_requirement && highlights.user_rights.age_requirement !== 'unclear' ? `<li>Age Requirement: ${highlights.user_rights.age_requirement}</li>` : ''}
+              ${highlights.user_rights.account_termination && highlights.user_rights.account_termination !== 'unclear' ? `<li>Account Termination: ${highlights.user_rights.account_termination}</li>` : ''}
+              ${highlights.user_rights.content_license_user_grants && highlights.user_rights.content_license_user_grants !== 'unclear' ? `<li>Content License User Grants: ${highlights.user_rights.content_license_user_grants}</li>` : ''}
+              ${highlights.user_rights.governing_law_jurisdiction && highlights.user_rights.governing_law_jurisdiction !== 'unclear' ? `<li>Governing Law: ${highlights.user_rights.governing_law_jurisdiction}</li>` : ''}
+              ${highlights.user_rights.arbitration_or_waivers && highlights.user_rights.arbitration_or_waivers !== 'unclear' && highlights.user_rights.arbitration_or_waivers !== 'none' ? `<li>Arbitration or Waivers: ${highlights.user_rights.arbitration_or_waivers}</li>` : ''}
+              ${highlights.user_rights.class_action_waiver && highlights.user_rights.class_action_waiver !== 'unclear' ? `<li>Class Action Waiver: ${highlights.user_rights.class_action_waiver}</li>` : ''}
+              ${highlights.user_rights.jury_trial_waiver && highlights.user_rights.jury_trial_waiver !== 'unclear' ? `<li>Jury Trial Waiver: ${highlights.user_rights.jury_trial_waiver}</li>` : ''}
+              ${highlights.user_rights.portability_access_deletion_rights && highlights.user_rights.portability_access_deletion_rights !== 'unclear' ? `<li>Data Portability/Access/Deletion Rights: ${highlights.user_rights.portability_access_deletion_rights}</li>` : ''}
+            </ul>
+          </div>
+        ` : ''}
+        ${highlights.security_and_breaches ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">Security & Breaches</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.security_and_breaches.security_measures && highlights.security_and_breaches.security_measures !== 'unclear' ? `<li>Security Measures: ${highlights.security_and_breaches.security_measures}</li>` : ''}
+              ${highlights.security_and_breaches.breach_notification_policy && highlights.security_and_breaches.breach_notification_policy !== 'unclear' ? `<li>Breach Notification Policy: ${highlights.security_and_breaches.breach_notification_policy}</li>` : ''}
+            </ul>
+          </div>
+        ` : ''}
+        ${highlights.risky_clauses && highlights.risky_clauses.length > 0 ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">Risky Clauses</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.risky_clauses.map(clause => `<li><strong>${clause.issue || 'Unknown Issue'}</strong>: ${clause.why_it_matters || 'Unclear'}</li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+        ${highlights.open_questions && highlights.open_questions.length > 0 ? `
+          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+            <h4 style="margin: 0 0 8px 0; color: #000;">Open Questions</h4>
+            <ul style="margin: 0; padding-left: 20px; color: #000;">
+              ${highlights.open_questions.map(question => `<li>${question}</li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+      ` : ''}
+    </div>
+    <style>
+      div::-webkit-scrollbar {
+        display: none;
+      }
+    </style>
+  `;
+  
+  document.body.appendChild(popup);
+  
+  // Add event listener for close button
+  document.getElementById('close-popup').addEventListener('click', () => {
+    popup.remove();
+  });
+}
+
+} // End of else block for duplicate initialization check
