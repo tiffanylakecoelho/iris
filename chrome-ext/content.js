@@ -914,8 +914,8 @@ function showAnalysisResults(results) {
       ">
         <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
           <h4 style="margin: 0 0 8px 0; color: #000;">Key Takeaways</h4>
-          <ul style="margin: 0; padding-left: 20px; color: #000;">
-            ${bullet_points && bullet_points.length > 0 ? bullet_points.map(point => `<li>${point}</li>`).join('') : '<li>No key takeaways available</li>'}
+          <ul style="margin: 0; padding-left: 20px; color: #000; line-height: 1.4;">
+            ${bullet_points && bullet_points.length > 0 ? bullet_points.map(point => `<li style="margin-bottom: 6px;">${point}</li>`).join('') : '<li>No key takeaways available</li>'}
           </ul>
         </div>
         ${highlights ? `
