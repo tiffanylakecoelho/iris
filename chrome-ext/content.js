@@ -568,10 +568,22 @@ function startAnalysis() {
       className: el.className
     }));
   
-  console.log('Detected ToS links:', tosLinks);
+  // Remove duplicate links based on href
+  const uniqueLinks = [];
+  const seenUrls = new Set();
   
-  if (tosLinks.length > 0) {
-    showDocumentSelection(tosLinks);
+  for (const link of tosLinks) {
+    if (!seenUrls.has(link.href)) {
+      seenUrls.add(link.href);
+      uniqueLinks.push(link);
+    }
+  }
+  
+  console.log('Detected ToS links:', tosLinks);
+  console.log('Unique ToS links:', uniqueLinks);
+  
+  if (uniqueLinks.length > 0) {
+    showDocumentSelection(uniqueLinks);
   } else {
     // No ToS links detected, start analysis anyway
     startAnalysisWithDocuments([]);
