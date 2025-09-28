@@ -1,4 +1,4 @@
-# ToS Detector Chrome Extension
+# Theia
 
 A Chrome extension that automatically detects and analyzes terms of service, privacy policies, and user agreements on websites. The extension identifies relevant legal documents and provides AI-powered analysis to help users understand the key terms and potential risks.
 
