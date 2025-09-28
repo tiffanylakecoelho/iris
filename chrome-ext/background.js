@@ -229,7 +229,6 @@ async function sendToBackendWithRetry(data, docId, maxRetries = 3) {
                 }
         
         // Update progress
-        completedDocuments++;
         safeSendToPopup({
           action: 'analysisProgress',
           docId: docId,
@@ -617,6 +616,18 @@ async function startFullToSAnalysis(currentUrl, detectedElements, selectedDocume
           
           // Mark URL as processed
           processedUrls.add(link);
+          
+          // Update counter to show document being sent to backend
+          completedDocuments++;
+          chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            if (tabs[0]) {
+              safeSendToContentScript(tabs[0].id, {
+                action: 'updateDocumentCounter',
+                analyzed: completedDocuments,
+                total: totalDocuments
+              });
+            }
+          });
           
           // Queue the request instead of sending immediately
           await queueRequest(data, docId);

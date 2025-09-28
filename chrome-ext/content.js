@@ -733,6 +733,8 @@ function showDocumentSelection(documents) {
 
 // Start analysis with selected documents
 function startAnalysisWithDocuments(selectedDocuments) {
+  const totalDocuments = selectedDocuments.length;
+  
   // Show loading popup
   const popup = document.createElement('div');
   popup.id = 'tos-detector-popup';
@@ -773,7 +775,7 @@ function startAnalysisWithDocuments(selectedDocuments) {
       ">×</button>
     </div>
     <div style="margin-bottom: 15px; color: #000; text-align: center;">
-      Analyzing terms of service...
+      Analyzing ${totalDocuments} document${totalDocuments !== 1 ? 's' : ''}...
     </div>
     <div style="display: flex; justify-content: center; align-items: center; padding: 20px;">
       <div style="
@@ -786,7 +788,7 @@ function startAnalysisWithDocuments(selectedDocuments) {
       "></div>
     </div>
     <div style="text-align: center; color: #000; font-size: 12px; margin-bottom: 10px;">
-      <span id="document-counter">0/0 documents analyzed</span>
+      <span id="document-counter">0/${totalDocuments} documents analyzed</span>
     </div>
     <div style="text-align: center; color: #000; font-size: 12px;">
       This popup will stay open to show analysis results
