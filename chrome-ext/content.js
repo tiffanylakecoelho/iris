@@ -317,6 +317,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     } else if (request.action === 'showNothingToShow') {
       showNothingToShow();
       sendResponse({ success: true });
+    } else if (request.action === 'getDetectedDocuments') {
+      const results = tosDetector.getResults();
+      sendResponse({ success: true, documents: results });
     } else if (request.action === 'updateDocumentCounter') {
       updateDocumentCounter(request.analyzed, request.total);
       sendResponse({ success: true });
@@ -392,11 +395,7 @@ function extractToSContent() {
     .replace(/\n\s*\n/g, '\n') // Remove empty lines
     .trim();
   
-  // Limit text length to avoid sending too much data
-  if (text.length > 50000) {
-    text = text.substring(0, 50000) + '...';
-  }
-  
+  // Return the full text without truncation
   return text;
 }
 
@@ -557,6 +556,169 @@ function showNothingToShow() {
 
 // Start analysis
 function startAnalysis() {
+  // First, detect ToS links on the current page
+  const detectedElements = tosDetector.getResults();
+  const tosLinks = detectedElements
+    .filter(el => el.type === 'link' && el.href)
+    .map(el => ({
+      type: el.type,
+      text: el.text,
+      href: el.href,
+      tagName: el.tagName,
+      className: el.className
+    }));
+  
+  if (tosLinks.length > 0) {
+    showDocumentSelection(tosLinks);
+  } else {
+    // No ToS links detected, start analysis anyway
+    startAnalysisWithDocuments([]);
+  }
+}
+
+// Show document selection popup
+function showDocumentSelection(documents) {
+  // Remove any existing popup first
+  const existingPopup = document.getElementById('tos-detector-popup');
+  if (existingPopup) {
+    existingPopup.remove();
+  }
+  
+  const popup = document.createElement('div');
+  popup.id = 'tos-detector-popup';
+  popup.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 400px;
+    background: white;
+    border: 2px solid #007bff;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 10000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+  `;
+  
+  // Create checkboxes for each document
+  const documentCheckboxes = documents.map((doc, index) => {
+    // Determine document type based on URL and text
+    let docType = 'Unknown';
+    const href = doc.href.toLowerCase();
+    const text = doc.text.toLowerCase();
+    
+    if (href.includes('terms') || text.includes('terms')) {
+      docType = 'Terms of Service';
+    } else if (href.includes('privacy') || text.includes('privacy')) {
+      docType = 'Privacy Policy';
+    } else if (href.includes('eula') || text.includes('eula')) {
+      docType = 'EULA';
+    } else if (href.includes('agreement') || text.includes('agreement')) {
+      docType = 'User Agreement';
+    } else if (href.includes('conditions') || text.includes('conditions')) {
+      docType = 'Terms & Conditions';
+    }
+    
+    const docText = doc.text ? doc.text.substring(0, 100) + '...' : 'No preview available';
+    return `
+      <div style="margin-bottom: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+        <label style="display: flex; align-items: flex-start; cursor: pointer;">
+          <input type="checkbox" id="doc-${index}" value="${doc.href}" checked style="margin-right: 10px; margin-top: 2px;">
+          <div style="flex: 1;">
+            <div style="font-weight: bold; color: #000; margin-bottom: 4px;">${docType}</div>
+            <div style="color: #666; font-size: 12px; line-height: 1.3;">${docText}</div>
+            <div style="color: #007bff; font-size: 11px; margin-top: 4px;">${doc.href}</div>
+          </div>
+        </label>
+      </div>
+    `;
+  }).join('');
+  
+  popup.innerHTML = `
+    <div style="position: relative; margin-bottom: 15px;">
+      <strong style="color: #000000; font-weight: bold;">Select Documents to Analyze</strong>
+      <button id="close-popup" style="
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 24px;
+        height: 24px;
+        background: transparent;
+        color: #666;
+        border: none;
+        cursor: pointer;
+        font-size: 18px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      ">×</button>
+    </div>
+    <div style="margin-bottom: 15px; color: #000;">
+      Choose which documents you want to analyze:
+    </div>
+    <div style="max-height: 300px; overflow-y: auto; margin-bottom: 15px; scrollbar-width: none; -ms-overflow-style: none;">
+      ${documentCheckboxes}
+    </div>
+    <div style="display: flex; gap: 10px;">
+      <button id="select-all" style="
+        flex: 1;
+        padding: 8px 16px;
+        background: #6c757d;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      ">Select All</button>
+      <button id="analyze-selected" style="
+        flex: 1;
+        padding: 8px 16px;
+        background: #007bff;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      ">Analyze Selected</button>
+    </div>
+    <style>
+      div::-webkit-scrollbar {
+        display: none;
+      }
+    </style>
+  `;
+  
+  document.body.appendChild(popup);
+  
+  // Add event listeners
+  document.getElementById('select-all').addEventListener('click', () => {
+    const checkboxes = popup.querySelectorAll('input[type="checkbox"]');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+    document.getElementById('select-all').textContent = allChecked ? 'Select All' : 'Deselect All';
+  });
+  
+  document.getElementById('analyze-selected').addEventListener('click', () => {
+    const selectedDocuments = [];
+    const checkboxes = popup.querySelectorAll('input[type="checkbox"]:checked');
+    checkboxes.forEach(cb => {
+      selectedDocuments.push(cb.value);
+    });
+    
+    popup.remove();
+    startAnalysisWithDocuments(selectedDocuments);
+  });
+  
+  document.getElementById('close-popup').addEventListener('click', () => {
+    popup.remove();
+  });
+}
+
+// Start analysis with selected documents
+function startAnalysisWithDocuments(selectedDocuments) {
   // Show loading popup
   const popup = document.createElement('div');
   popup.id = 'tos-detector-popup';
@@ -630,11 +792,12 @@ function startAnalysis() {
     popup.remove();
   });
   
-  // Start the analysis
+  // Start the analysis with selected documents
   chrome.runtime.sendMessage({ 
     action: 'startFullAnalysis',
     currentUrl: window.location.href,
-    detectedElements: []
+    detectedElements: [],
+    selectedDocuments: selectedDocuments
   });
 }
 

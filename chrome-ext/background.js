@@ -400,9 +400,27 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  if (request.action === 'getDetectedDocuments') {
+    // Get detected documents from content script
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]) {
+        chrome.tabs.sendMessage(tabs[0].id, { action: 'getDetectedDocuments' }, (response) => {
+          if (chrome.runtime.lastError) {
+            sendResponse({ success: false, error: chrome.runtime.lastError.message });
+          } else {
+            sendResponse(response);
+          }
+        });
+      } else {
+        sendResponse({ success: false, error: 'No active tab found' });
+      }
+    });
+    return true; // Keep message channel open for async response
+  }
+
   if (request.action === 'startFullAnalysis') {
     // Start full ToS analysis
-    startFullToSAnalysis(request.currentUrl, request.detectedElements)
+    startFullToSAnalysis(request.currentUrl, request.detectedElements, request.selectedDocuments)
       .then(result => {
         sendResponse({ success: true, result });
       })
@@ -488,7 +506,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 });
 
 // Full ToS analysis function
-async function startFullToSAnalysis(currentUrl, detectedElements) {
+async function startFullToSAnalysis(currentUrl, detectedElements, selectedDocuments = []) {
   try {
     console.log('Starting full ToS analysis for:', currentUrl);
     
@@ -516,16 +534,24 @@ async function startFullToSAnalysis(currentUrl, detectedElements) {
     // Extract site name from URL
     const siteName = extractSiteName(currentUrl);
     
-    // Find ToS links from detected elements
-    const tosLinks = detectedElements
-      .filter(el => el.type === 'link' && el.href)
-      .map(el => el.href)
-      .filter(href => isToSLink(href));
+    // Use selected documents if provided, otherwise find ToS links
+    let tosLinks = [];
     
-    // If no ToS links found, try to find them on the page
-    if (tosLinks.length === 0) {
-      const additionalLinks = await findToSLinksOnPage(currentUrl);
-      tosLinks.push(...additionalLinks);
+    if (selectedDocuments && selectedDocuments.length > 0) {
+      // Use the selected documents
+      tosLinks = selectedDocuments.filter(doc => doc.startsWith('http'));
+    } else {
+      // Find ToS links from detected elements
+      tosLinks = detectedElements
+        .filter(el => el.type === 'link' && el.href)
+        .map(el => el.href)
+        .filter(href => isToSLink(href));
+      
+      // If no ToS links found, try to find them on the page
+      if (tosLinks.length === 0) {
+        const additionalLinks = await findToSLinksOnPage(currentUrl);
+        tosLinks.push(...additionalLinks);
+      }
     }
     
     // Filter out duplicate URLs
@@ -718,9 +744,8 @@ async function extractToSContent(url) {
             chrome.tabs.remove(tabId);
             
             if (response && response.success) {
-              // Compress the content before returning
-              const compressedContent = compressTextForAI(response.content);
-              resolve(compressedContent);
+              // Return the full content without compression
+              resolve(response.content);
             } else {
               resolve(null);
             }
