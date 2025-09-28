@@ -353,53 +353,53 @@ async function sendToBackendWithRetry(data, docId, maxRetries = 3) {
   }
 }
 
-        // Listen for messages from popup and content script
-        chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-          console.log('Background script received message:', request);
-          
-          if (request.action === 'detectToS') {
-            // Get the active tab
-            chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-              if (tabs[0]) {
-                console.log('Sending message to tab:', tabs[0].id, tabs[0].url);
-                
-                // Send message to content script
-                chrome.tabs.sendMessage(tabs[0].id, { action: 'detectToS' }, (response) => {
-                  if (chrome.runtime.lastError) {
-                    console.error('Background script error:', chrome.runtime.lastError);
-                    sendResponse({ 
-                      success: false, 
-                      error: `Content script not loaded: ${chrome.runtime.lastError.message}` 
-                    });
-                  } else {
-                    console.log('Background script received response:', response);
-                    sendResponse(response);
-                  }
-                });
-              } else {
-                sendResponse({ 
-                  success: false, 
-                  error: 'No active tab found' 
-                });
-              }
-            });
-            return true; // Keep message channel open for async response
-          }
-
-          if (request.action === 'showAnalysisResults') {
-            // Send analysis results to content script
-            chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-              if (tabs[0]) {
-                safeSendToContentScript(tabs[0].id, {
-                  action: 'showAnalysisResults',
-                  results: request.results
-                });
-              }
-            });
-            sendResponse({ success: true });
-            return true;
-          }
+// Listen for messages from popup and content script
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  console.log('Background script received message:', request);
   
+  if (request.action === 'detectToS') {
+    // Get the active tab
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]) {
+        console.log('Sending message to tab:', tabs[0].id, tabs[0].url);
+        
+        // Send message to content script
+        chrome.tabs.sendMessage(tabs[0].id, { action: 'detectToS' }, (response) => {
+          if (chrome.runtime.lastError) {
+            console.error('Background script error:', chrome.runtime.lastError);
+            sendResponse({ 
+              success: false, 
+              error: `Content script not loaded: ${chrome.runtime.lastError.message}` 
+            });
+          } else {
+            console.log('Background script received response:', response);
+            sendResponse(response);
+          }
+        });
+      } else {
+        sendResponse({ 
+          success: false, 
+          error: 'No active tab found' 
+        });
+      }
+    });
+    return true; // Keep message channel open for async response
+  }
+
+  if (request.action === 'showAnalysisResults') {
+    // Send analysis results to content script
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]) {
+        safeSendToContentScript(tabs[0].id, {
+          action: 'showAnalysisResults',
+          results: request.results
+        });
+      }
+    });
+    sendResponse({ success: true });
+    return true;
+  }
+
   if (request.action === 'startFullAnalysis') {
     // Start full ToS analysis
     startFullToSAnalysis(request.currentUrl, request.detectedElements)
@@ -626,9 +626,11 @@ async function startFullToSAnalysis(currentUrl, detectedElements) {
     // Notify content script that analysis is complete
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs[0]) {
+        // Send only completed documents with results
+        const completedDocuments = analysisState.documents.filter(doc => doc.status === 'completed' && doc.result);
         safeSendToContentScript(tabs[0].id, {
           action: 'showAnalysisResults',
-          results: analysisState.documents
+          results: completedDocuments.map(doc => doc.result)
         });
       }
     });

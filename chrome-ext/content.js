@@ -660,7 +660,7 @@ function showAnalysisResults(results) {
     position: fixed;
     top: 20px;
     right: 20px;
-    width: 300px;
+    width: 400px;
     background: white;
     border: 2px solid #007bff;
     border-radius: 8px;
@@ -691,8 +691,141 @@ function showAnalysisResults(results) {
     analysisData = analysisData.data;
   }
   
+  // Handle multiple documents
+  const documents = Array.isArray(results) ? results : [results];
   const { site, document_type, bullet_points, highlights } = analysisData;
   
+  // Create tabs for each document
+  const tabsHtml = documents.map((doc, index) => {
+    const docData = doc.data || doc;
+    const docType = docData.document_type || 'Unknown';
+    const docSite = docData.site || 'Unknown Site';
+    return `
+      <button class="tab-button ${index === 0 ? 'active' : ''}" data-tab="${index}" style="
+        flex: 1;
+        padding: 8px 12px;
+        background: ${index === 0 ? '#007bff' : '#f8f9fa'};
+        color: ${index === 0 ? 'white' : '#000'};
+        border: 1px solid #ddd;
+        border-bottom: none;
+        cursor: pointer;
+        font-size: 12px;
+        border-radius: 4px 4px 0 0;
+        margin-right: 2px;
+      ">${docType.toUpperCase()}</button>
+    `;
+  }).join('');
+
+  // Create content for each document
+  const contentHtml = documents.map((doc, index) => {
+    const docData = doc.data || doc;
+    const { bullet_points, highlights } = docData;
+    
+    return `
+      <div class="tab-content ${index === 0 ? 'active' : ''}" data-content="${index}" style="
+        display: ${index === 0 ? 'block' : 'none'};
+        padding: 15px;
+        border: 1px solid #ddd;
+        border-top: none;
+        border-radius: 0 0 4px 4px;
+        max-height: 400px;
+        overflow-y: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      ">
+        <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+          <h4 style="margin: 0 0 8px 0; color: #000;">Key Takeaways</h4>
+          <ul style="margin: 0; padding-left: 20px; color: #000;">
+            ${bullet_points && bullet_points.length > 0 ? bullet_points.map(point => `<li>${point}</li>`).join('') : '<li>No key takeaways available</li>'}
+          </ul>
+        </div>
+        ${highlights ? `
+          ${highlights.top_takeaways && highlights.top_takeaways.length > 0 ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">Top Takeaways</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.top_takeaways.map(takeaway => `<li><strong>${takeaway.statement}</strong></li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+          ${highlights.data_practices ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">Data Practices</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.data_practices.data_collected && highlights.data_practices.data_collected.length > 0 ? `<li>Data Collected: ${highlights.data_practices.data_collected.join(', ')}</li>` : ''}
+                ${highlights.data_practices.data_shared_with && highlights.data_practices.data_shared_with.length > 0 ? `<li>Data Shared With: ${highlights.data_practices.data_shared_with.join(', ')}</li>` : ''}
+                ${highlights.data_practices.data_sold_or_shared_for_ads && highlights.data_practices.data_sold_or_shared_for_ads !== 'unclear' ? `<li>Data Sold for Ads: ${highlights.data_practices.data_sold_or_shared_for_ads}</li>` : ''}
+                ${highlights.data_practices.retention_policy && highlights.data_practices.retention_policy !== 'unclear' ? `<li>Retention Policy: ${highlights.data_practices.retention_policy}</li>` : ''}
+                ${highlights.data_practices.user_controls && highlights.data_practices.user_controls.length > 0 ? `<li>User Controls: ${highlights.data_practices.user_controls.join(', ')}</li>` : ''}
+              </ul>
+            </div>
+          ` : ''}
+          ${highlights.tracking ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">Tracking & Analytics</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.tracking.cookies && highlights.tracking.cookies !== 'unclear' ? `<li>Cookies: ${highlights.tracking.cookies}</li>` : ''}
+                ${highlights.tracking.device_ids && highlights.tracking.device_ids !== 'unclear' ? `<li>Device IDs: ${highlights.tracking.device_ids}</li>` : ''}
+                ${highlights.tracking.cross_site_tracking && highlights.tracking.cross_site_tracking !== 'unclear' ? `<li>Cross-Site Tracking: ${highlights.tracking.cross_site_tracking}</li>` : ''}
+              </ul>
+            </div>
+          ` : ''}
+          ${highlights.fees_and_auto_renewal ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">Fees & Auto-Renewal</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.fees_and_auto_renewal.fees_or_charges && highlights.fees_and_auto_renewal.fees_or_charges !== 'unclear' && highlights.fees_and_auto_renewal.fees_or_charges !== 'none' ? `<li>Fees/Charges: ${highlights.fees_and_auto_renewal.fees_or_charges}</li>` : ''}
+                ${highlights.fees_and_auto_renewal.auto_renewal && highlights.fees_and_auto_renewal.auto_renewal !== 'unclear' ? `<li>Auto-Renewal: ${highlights.fees_and_auto_renewal.auto_renewal}</li>` : ''}
+                ${highlights.fees_and_auto_renewal.cancellation_process && highlights.fees_and_auto_renewal.cancellation_process !== 'unclear' ? `<li>Cancellation Process: ${highlights.fees_and_auto_renewal.cancellation_process}</li>` : ''}
+                ${highlights.fees_and_auto_renewal.refund_policy && highlights.fees_and_auto_renewal.refund_policy !== 'unclear' && highlights.fees_and_auto_renewal.refund_policy !== 'none' ? `<li>Refund Policy: ${highlights.fees_and_auto_renewal.refund_policy}</li>` : ''}
+              </ul>
+            </div>
+          ` : ''}
+          ${highlights.user_rights ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">User Rights</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.user_rights.age_requirement && highlights.user_rights.age_requirement !== 'unclear' ? `<li>Age Requirement: ${highlights.user_rights.age_requirement}</li>` : ''}
+                ${highlights.user_rights.account_termination && highlights.user_rights.account_termination !== 'unclear' ? `<li>Account Termination: ${highlights.user_rights.account_termination}</li>` : ''}
+                ${highlights.user_rights.content_license_user_grants && highlights.user_rights.content_license_user_grants !== 'unclear' ? `<li>Content License User Grants: ${highlights.user_rights.content_license_user_grants}</li>` : ''}
+                ${highlights.user_rights.governing_law_jurisdiction && highlights.user_rights.governing_law_jurisdiction !== 'unclear' ? `<li>Governing Law: ${highlights.user_rights.governing_law_jurisdiction}</li>` : ''}
+                ${highlights.user_rights.arbitration_or_waivers && highlights.user_rights.arbitration_or_waivers !== 'unclear' && highlights.user_rights.arbitration_or_waivers !== 'none' ? `<li>Arbitration or Waivers: ${highlights.user_rights.arbitration_or_waivers}</li>` : ''}
+                ${highlights.user_rights.class_action_waiver && highlights.user_rights.class_action_waiver !== 'unclear' ? `<li>Class Action Waiver: ${highlights.user_rights.class_action_waiver}</li>` : ''}
+                ${highlights.user_rights.jury_trial_waiver && highlights.user_rights.jury_trial_waiver !== 'unclear' ? `<li>Jury Trial Waiver: ${highlights.user_rights.jury_trial_waiver}</li>` : ''}
+                ${highlights.user_rights.portability_access_deletion_rights && highlights.user_rights.portability_access_deletion_rights !== 'unclear' ? `<li>Data Portability/Access/Deletion Rights: ${highlights.user_rights.portability_access_deletion_rights}</li>` : ''}
+              </ul>
+            </div>
+          ` : ''}
+          ${highlights.security_and_breaches ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">Security & Breaches</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.security_and_breaches.security_measures && highlights.security_and_breaches.security_measures !== 'unclear' ? `<li>Security Measures: ${highlights.security_and_breaches.security_measures}</li>` : ''}
+                ${highlights.security_and_breaches.breach_notification_policy && highlights.security_and_breaches.breach_notification_policy !== 'unclear' ? `<li>Breach Notification Policy: ${highlights.security_and_breaches.breach_notification_policy}</li>` : ''}
+              </ul>
+            </div>
+          ` : ''}
+          ${highlights.risky_clauses && highlights.risky_clauses.length > 0 ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">Risky Clauses</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.risky_clauses.map(clause => `<li><strong>${clause.issue || 'Unknown Issue'}</strong>: ${clause.why_it_matters || 'Unclear'}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+          ${highlights.open_questions && highlights.open_questions.length > 0 ? `
+            <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
+              <h4 style="margin: 0 0 8px 0; color: #000;">Open Questions</h4>
+              <ul style="margin: 0; padding-left: 20px; color: #000;">
+                ${highlights.open_questions.map(question => `<li>${question}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+
   popup.innerHTML = `
     <div style="position: relative; margin-bottom: 15px;">
       <strong style="color: #000000; font-weight: bold;">ToS Detector - Analysis Results</strong>
@@ -714,97 +847,10 @@ function showAnalysisResults(results) {
         line-height: 1;
       ">×</button>
     </div>
-    <div style="max-height: 400px; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none;">
-      <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-        <h4 style="margin: 0 0 8px 0; color: #000;">Key Takeaways</h4>
-        <ul style="margin: 0; padding-left: 20px; color: #000;">
-          ${bullet_points && bullet_points.length > 0 ? bullet_points.map(point => `<li>${point}</li>`).join('') : '<li>No key takeaways available</li>'}
-        </ul>
-      </div>
-      ${highlights ? `
-        ${highlights.top_takeaways && highlights.top_takeaways.length > 0 ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">Top Takeaways</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.top_takeaways.map(takeaway => `<li><strong>${takeaway.statement}</strong></li>`).join('')}
-            </ul>
-          </div>
-        ` : ''}
-        ${highlights.data_practices ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">Data Practices</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.data_practices.data_collected && highlights.data_practices.data_collected.length > 0 ? `<li>Data Collected: ${highlights.data_practices.data_collected.join(', ')}</li>` : ''}
-              ${highlights.data_practices.data_shared_with && highlights.data_practices.data_shared_with.length > 0 ? `<li>Data Shared With: ${highlights.data_practices.data_shared_with.join(', ')}</li>` : ''}
-              ${highlights.data_practices.data_sold_or_shared_for_ads && highlights.data_practices.data_sold_or_shared_for_ads !== 'unclear' ? `<li>Data Sold for Ads: ${highlights.data_practices.data_sold_or_shared_for_ads}</li>` : ''}
-              ${highlights.data_practices.retention_policy && highlights.data_practices.retention_policy !== 'unclear' ? `<li>Retention Policy: ${highlights.data_practices.retention_policy}</li>` : ''}
-              ${highlights.data_practices.user_controls && highlights.data_practices.user_controls.length > 0 ? `<li>User Controls: ${highlights.data_practices.user_controls.join(', ')}</li>` : ''}
-            </ul>
-          </div>
-        ` : ''}
-        ${highlights.tracking ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">Tracking & Analytics</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.tracking.cookies && highlights.tracking.cookies !== 'unclear' ? `<li>Cookies: ${highlights.tracking.cookies}</li>` : ''}
-              ${highlights.tracking.device_ids && highlights.tracking.device_ids !== 'unclear' ? `<li>Device IDs: ${highlights.tracking.device_ids}</li>` : ''}
-              ${highlights.tracking.cross_site_tracking && highlights.tracking.cross_site_tracking !== 'unclear' ? `<li>Cross-Site Tracking: ${highlights.tracking.cross_site_tracking}</li>` : ''}
-            </ul>
-          </div>
-        ` : ''}
-        ${highlights.fees_and_auto_renewal ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">Fees & Auto-Renewal</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.fees_and_auto_renewal.fees_or_charges && highlights.fees_and_auto_renewal.fees_or_charges !== 'unclear' && highlights.fees_and_auto_renewal.fees_or_charges !== 'none' ? `<li>Fees/Charges: ${highlights.fees_and_auto_renewal.fees_or_charges}</li>` : ''}
-              ${highlights.fees_and_auto_renewal.auto_renewal && highlights.fees_and_auto_renewal.auto_renewal !== 'unclear' ? `<li>Auto-Renewal: ${highlights.fees_and_auto_renewal.auto_renewal}</li>` : ''}
-              ${highlights.fees_and_auto_renewal.cancellation_process && highlights.fees_and_auto_renewal.cancellation_process !== 'unclear' ? `<li>Cancellation Process: ${highlights.fees_and_auto_renewal.cancellation_process}</li>` : ''}
-              ${highlights.fees_and_auto_renewal.refund_policy && highlights.fees_and_auto_renewal.refund_policy !== 'unclear' && highlights.fees_and_auto_renewal.refund_policy !== 'none' ? `<li>Refund Policy: ${highlights.fees_and_auto_renewal.refund_policy}</li>` : ''}
-            </ul>
-          </div>
-        ` : ''}
-        ${highlights.user_rights ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">User Rights</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.user_rights.age_requirement && highlights.user_rights.age_requirement !== 'unclear' ? `<li>Age Requirement: ${highlights.user_rights.age_requirement}</li>` : ''}
-              ${highlights.user_rights.account_termination && highlights.user_rights.account_termination !== 'unclear' ? `<li>Account Termination: ${highlights.user_rights.account_termination}</li>` : ''}
-              ${highlights.user_rights.content_license_user_grants && highlights.user_rights.content_license_user_grants !== 'unclear' ? `<li>Content License User Grants: ${highlights.user_rights.content_license_user_grants}</li>` : ''}
-              ${highlights.user_rights.governing_law_jurisdiction && highlights.user_rights.governing_law_jurisdiction !== 'unclear' ? `<li>Governing Law: ${highlights.user_rights.governing_law_jurisdiction}</li>` : ''}
-              ${highlights.user_rights.arbitration_or_waivers && highlights.user_rights.arbitration_or_waivers !== 'unclear' && highlights.user_rights.arbitration_or_waivers !== 'none' ? `<li>Arbitration or Waivers: ${highlights.user_rights.arbitration_or_waivers}</li>` : ''}
-              ${highlights.user_rights.class_action_waiver && highlights.user_rights.class_action_waiver !== 'unclear' ? `<li>Class Action Waiver: ${highlights.user_rights.class_action_waiver}</li>` : ''}
-              ${highlights.user_rights.jury_trial_waiver && highlights.user_rights.jury_trial_waiver !== 'unclear' ? `<li>Jury Trial Waiver: ${highlights.user_rights.jury_trial_waiver}</li>` : ''}
-              ${highlights.user_rights.portability_access_deletion_rights && highlights.user_rights.portability_access_deletion_rights !== 'unclear' ? `<li>Data Portability/Access/Deletion Rights: ${highlights.user_rights.portability_access_deletion_rights}</li>` : ''}
-            </ul>
-          </div>
-        ` : ''}
-        ${highlights.security_and_breaches ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">Security & Breaches</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.security_and_breaches.security_measures && highlights.security_and_breaches.security_measures !== 'unclear' ? `<li>Security Measures: ${highlights.security_and_breaches.security_measures}</li>` : ''}
-              ${highlights.security_and_breaches.breach_notification_policy && highlights.security_and_breaches.breach_notification_policy !== 'unclear' ? `<li>Breach Notification Policy: ${highlights.security_and_breaches.breach_notification_policy}</li>` : ''}
-            </ul>
-          </div>
-        ` : ''}
-        ${highlights.risky_clauses && highlights.risky_clauses.length > 0 ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">Risky Clauses</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.risky_clauses.map(clause => `<li><strong>${clause.issue || 'Unknown Issue'}</strong>: ${clause.why_it_matters || 'Unclear'}</li>`).join('')}
-            </ul>
-          </div>
-        ` : ''}
-        ${highlights.open_questions && highlights.open_questions.length > 0 ? `
-          <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; margin-bottom: 10px;">
-            <h4 style="margin: 0 0 8px 0; color: #000;">Open Questions</h4>
-            <ul style="margin: 0; padding-left: 20px; color: #000;">
-              ${highlights.open_questions.map(question => `<li>${question}</li>`).join('')}
-            </ul>
-          </div>
-        ` : ''}
-      ` : ''}
+    <div style="display: flex; margin-bottom: 0;">
+      ${tabsHtml}
     </div>
+    ${contentHtml}
     <style>
       div::-webkit-scrollbar {
         display: none;
@@ -813,6 +859,33 @@ function showAnalysisResults(results) {
   `;
   
   document.body.appendChild(popup);
+  
+  // Add event listeners for tabs
+  const tabButtons = popup.querySelectorAll('.tab-button');
+  const tabContents = popup.querySelectorAll('.tab-content');
+  
+  tabButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      const tabIndex = button.getAttribute('data-tab');
+      
+      // Update button styles
+      tabButtons.forEach(btn => {
+        btn.style.background = '#f8f9fa';
+        btn.style.color = '#000';
+      });
+      button.style.background = '#007bff';
+      button.style.color = 'white';
+      
+      // Update content visibility
+      tabContents.forEach(content => {
+        content.style.display = 'none';
+      });
+      const activeContent = popup.querySelector(`[data-content="${tabIndex}"]`);
+      if (activeContent) {
+        activeContent.style.display = 'block';
+      }
+    });
+  });
   
   // Add event listener for close button
   document.getElementById('close-popup').addEventListener('click', () => {
