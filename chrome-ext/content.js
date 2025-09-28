@@ -426,7 +426,7 @@ function showAnalysisPrompt() {
   
   popup.innerHTML = `
     <div style="position: relative; margin-bottom: 15px;">
-      <strong style="color: #000000; font-weight: bold;">ToS Detector</strong>
+      <strong style="color: #000000; font-weight: bold;">Theia</strong>
       <button id="close-popup" style="
         position: absolute;
         top: -5px;
@@ -519,7 +519,7 @@ function showNothingToShow() {
   
   popup.innerHTML = `
     <div style="position: relative; margin-bottom: 15px;">
-      <strong style="color: #000000; font-weight: bold;">ToS Detector</strong>
+      <strong style="color: #000000; font-weight: bold;">Theia</strong>
       <button id="close-popup" style="
         position: absolute;
         top: -5px;
@@ -542,7 +542,7 @@ function showNothingToShow() {
       This page doesn't appear to contain terms of service, privacy policy, or user agreement content.
     </div>
     <div style="margin-bottom: 15px; color: #6c757d; font-size: 12px;">
-      ToS Detector will automatically prompt you when relevant content is found.
+      Theia will automatically prompt you when relevant content is found.
     </div>
   `;
   
@@ -753,7 +753,7 @@ function startAnalysisWithDocuments(selectedDocuments) {
   
   popup.innerHTML = `
     <div style="position: relative; margin-bottom: 15px;">
-      <strong style="color: #000000; font-weight: bold;">ToS Detector</strong>
+      <strong style="color: #000000; font-weight: bold;">Theia</strong>
       <button id="close-popup" style="
         position: absolute;
         top: -5px;
@@ -1005,7 +1005,7 @@ function showAnalysisResults(results) {
 
   popup.innerHTML = `
     <div style="position: relative; margin-bottom: 15px;">
-      <strong style="color: #000000; font-weight: bold;">ToS Detector - Analysis Results</strong>
+      <strong style="color: #000000; font-weight: bold;">Theia - Analysis Results</strong>
       <button id="close-popup" style="
         position: absolute;
         top: -5px;
