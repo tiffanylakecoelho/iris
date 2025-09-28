@@ -556,8 +556,8 @@ function showNothingToShow() {
 
 // Start analysis
 function startAnalysis() {
-  // First, detect ToS links on the current page
-  const detectedElements = tosDetector.getResults();
+  // First, run detection to find ToS links on the current page
+  const detectedElements = tosDetector.detectToS();
   const tosLinks = detectedElements
     .filter(el => el.type === 'link' && el.href)
     .map(el => ({
@@ -567,6 +567,8 @@ function startAnalysis() {
       tagName: el.tagName,
       className: el.className
     }));
+  
+  console.log('Detected ToS links:', tosLinks);
   
   if (tosLinks.length > 0) {
     showDocumentSelection(tosLinks);
